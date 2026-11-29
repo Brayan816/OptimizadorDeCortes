@@ -1,5 +1,5 @@
 import { optimizeCuts } from './optimizer.js';
-import { renderBoards, formatDim } from './renderer.js';
+import { renderBoards, renderPrintReport, formatDim } from './renderer.js';
 
 const STORAGE_KEY = 'optimizador_cortes_v1';
 const PROJECTS_STORAGE_KEY = 'optimizador_cortes_proyectos_v1';
@@ -102,6 +102,7 @@ const els = {
   boardsContainer: document.getElementById('boardsContainer'),
   legendContainer: document.getElementById('legendContainer'),
   pieceTooltip: document.getElementById('pieceTooltip'),
+  printReport: document.getElementById('printReport'),
 };
 
 let state = loadState();
@@ -488,6 +489,25 @@ function runOptimization() {
     tooltipEl: els.pieceTooltip,
   });
   renderLegend();
+  updatePrintReport();
+}
+
+function updatePrintReport() {
+  if (!lastResult) return;
+  const activeProj = loadSavedProjects().find((p) => p.id === activeProjectId);
+  renderPrintReport({
+    container: els.printReport,
+    result: lastResult,
+    pieces: state.pieces,
+    unit: state.unit,
+    kerf: state.kerf,
+    minOffcut: state.minOffcut,
+    pricePerSqm: state.pricePerSqm,
+    projectName: activeProj ? activeProj.name : '',
+    showCutLines: state.showCutLines,
+    showRemnants: state.showRemnants,
+    areaToSqMeters,
+  });
 }
 
 function convertUnits(targetUnit) {
@@ -605,6 +625,7 @@ els.resetSampleBtn.addEventListener('click', () => {
 });
 
 els.printBtn.addEventListener('click', () => {
+  updatePrintReport();
   window.print();
 });
 

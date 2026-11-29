@@ -89,10 +89,10 @@ export function renderBoards({
   }
 }
 
-function buildBoardSvg(board, unit, showCutLines, showRemnants, tooltipEl) {
+function buildBoardSvg(board, unit, showCutLines, showRemnants, tooltipEl, printTheme = false) {
   const pad = Math.max(board.width, board.height) * 0.015;
   const svg = createSvgEl('svg', {
-    class: 'board-svg',
+    class: printTheme ? 'print-board-svg' : 'board-svg',
     viewBox: `${-pad} ${-pad} ${board.width + pad * 2} ${board.height + pad * 2}`,
     preserveAspectRatio: 'xMidYMid meet',
   });
@@ -111,7 +111,7 @@ function buildBoardSvg(board, unit, showCutLines, showRemnants, tooltipEl) {
     createSvgEl('path', {
       d: `M ${gridStep} 0 L 0 0 0 ${gridStep}`,
       fill: 'none',
-      stroke: 'rgba(255,255,255,0.045)',
+      stroke: printTheme ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255,255,255,0.045)',
       'stroke-width': Math.max(0.6, board.width / 900),
     })
   );
@@ -120,6 +120,17 @@ function buildBoardSvg(board, unit, showCutLines, showRemnants, tooltipEl) {
 
   // Board base rectangle
   const strokeUnit = Math.max(1, Math.max(board.width, board.height) / 600);
+  if (printTheme) {
+    svg.appendChild(
+      createSvgEl('rect', {
+        x: 0,
+        y: 0,
+        width: board.width,
+        height: board.height,
+        fill: '#f8fafc',
+      })
+    );
+  }
   svg.appendChild(
     createSvgEl('rect', {
       x: 0,
@@ -127,7 +138,7 @@ function buildBoardSvg(board, unit, showCutLines, showRemnants, tooltipEl) {
       width: board.width,
       height: board.height,
       fill: `url(#${patternId})`,
-      stroke: '#2d354b',
+      stroke: printTheme ? '#334155' : '#2d354b',
       'stroke-width': strokeUnit * 1.4,
     })
   );
@@ -143,8 +154,8 @@ function buildBoardSvg(board, unit, showCutLines, showRemnants, tooltipEl) {
           y: rem.y,
           width: rem.w,
           height: rem.h,
-          fill: 'rgba(52, 211, 153, 0.06)',
-          stroke: 'rgba(52, 211, 153, 0.35)',
+          fill: printTheme ? 'rgba(16, 185, 129, 0.08)' : 'rgba(52, 211, 153, 0.06)',
+          stroke: printTheme ? 'rgba(5, 150, 105, 0.55)' : 'rgba(52, 211, 153, 0.35)',
           'stroke-width': strokeUnit,
           'stroke-dasharray': `${strokeUnit * 4} ${strokeUnit * 3}`,
         })
@@ -170,8 +181,8 @@ function buildBoardSvg(board, unit, showCutLines, showRemnants, tooltipEl) {
           const tagText = createSvgEl('text', {
             x: cx,
             y: cy - remFont * 0.65,
-            fill: '#34d399',
-            'fill-opacity': '0.85',
+            fill: printTheme ? '#047857' : '#34d399',
+            'fill-opacity': '0.9',
             'font-size': remFont * 0.8,
             'font-family': 'Inter, sans-serif',
             'font-weight': '600',
@@ -185,7 +196,7 @@ function buildBoardSvg(board, unit, showCutLines, showRemnants, tooltipEl) {
         const dimText = createSvgEl('text', {
           x: cx,
           y: minRemSide > strokeUnit * 32 ? cy + remFont * 0.55 : cy,
-          fill: '#6ee7b7',
+          fill: printTheme ? '#065f46' : '#6ee7b7',
           'font-size': remFont,
           'font-family': 'JetBrains Mono, monospace',
           'font-weight': '600',
@@ -264,7 +275,7 @@ function buildBoardSvg(board, unit, showCutLines, showRemnants, tooltipEl) {
       const titleText = createSvgEl('text', {
         x: cx,
         y: cy - fontSize * 0.3,
-        fill: p.color,
+        fill: printTheme ? '#0f172a' : p.color,
         'font-size': fontSize,
         'font-family': 'Inter, sans-serif',
         'font-weight': '700',
@@ -277,7 +288,7 @@ function buildBoardSvg(board, unit, showCutLines, showRemnants, tooltipEl) {
       const dimsText = createSvgEl('text', {
         x: cx,
         y: cy + fontSize * 0.9,
-        fill: '#cbd5e1',
+        fill: printTheme ? '#334155' : '#cbd5e1',
         'font-size': fontSize * 0.85,
         'font-family': 'JetBrains Mono, monospace',
         'text-anchor': 'middle',
@@ -292,7 +303,7 @@ function buildBoardSvg(board, unit, showCutLines, showRemnants, tooltipEl) {
         const badgeText = createSvgEl('text', {
           x: p.x + strokeUnit * 6,
           y: p.y + strokeUnit * 11,
-          fill: isExacto ? '#f5c542' : '#38bdf8',
+          fill: isExacto ? (printTheme ? '#b45309' : '#f5c542') : (printTheme ? '#0369a1' : '#38bdf8'),
           'font-size': fontSize * 0.72,
           'font-family': 'JetBrains Mono, monospace',
           'font-weight': '700',
@@ -322,7 +333,7 @@ function buildBoardSvg(board, unit, showCutLines, showRemnants, tooltipEl) {
           y1: cut.y1,
           x2: cut.x2,
           y2: cut.y2,
-          stroke: 'rgba(248, 250, 252, 0.25)',
+          stroke: printTheme ? 'rgba(51, 65, 85, 0.45)' : 'rgba(248, 250, 252, 0.25)',
           'stroke-width': strokeUnit * 0.8,
           'stroke-dasharray': `${strokeUnit * 3} ${strokeUnit * 3}`,
         })
@@ -382,4 +393,249 @@ function escapeHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+/**
+ * Render the modern print/PDF report:
+ * - Page 1: Executive summary, KPIs, cut list table & boards summary
+ * - Pages 2..N: One dedicated PDF page per board with diagram, cuts table & remnants
+ */
+export function renderPrintReport({
+  container,
+  result,
+  pieces,
+  unit,
+  kerf,
+  minOffcut,
+  pricePerSqm,
+  projectName,
+  showCutLines,
+  showRemnants,
+  areaToSqMeters,
+}) {
+  if (!container) return;
+  container.innerHTML = '';
+
+  if (!result || !result.boards || result.boards.length === 0) {
+    return;
+  }
+
+  const nowStr = new Date().toLocaleString('es-ES', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+
+  let rectoCount = 0;
+  let exactoCount = 0;
+  for (const b of result.boards) {
+    for (const p of b.placements) {
+      if (p.cutType === 'exacto') exactoCount++;
+      else rectoCount++;
+    }
+  }
+
+  const wasteSqm = areaToSqMeters(result.totalWasteArea, unit);
+  const totalBoardSqm = areaToSqMeters(result.totalBoardArea, unit);
+  const estCost = pricePerSqm > 0 ? `$${(totalBoardSqm * pricePerSqm).toFixed(2)}` : '—';
+
+  // --- PAGE 1: SUMMARY & CUT LIST ---
+  const summaryPage = document.createElement('section');
+  summaryPage.className = 'print-page print-summary-page';
+
+  const pieceRows = pieces
+    .filter((p) => (Number(p.qty) || 0) > 0)
+    .map((p) => {
+      const areaSqm = areaToSqMeters((Number(p.width) || 0) * (Number(p.height) || 0) * (Number(p.qty) || 0), unit);
+      const cutBadge = p.cutType === 'exacto'
+        ? '<span class="print-badge print-badge-exacto">Corte Exacto</span>'
+        : '<span class="print-badge print-badge-recto">Corte Recto</span>';
+      return `
+        <tr>
+          <td><span class="print-swatch" style="background:${p.color}"></span><strong>${escapeHtml(p.name || 'Pieza')}</strong></td>
+          <td class="mono">${formatDim(p.width)} × ${formatDim(p.height)} ${unit}</td>
+          <td class="mono center">${p.qty}</td>
+          <td class="center">${p.allowRotate ? 'Sí (90°)' : 'No'}</td>
+          <td class="center">${cutBadge}</td>
+          <td class="mono right">${areaSqm.toFixed(3)} m²</td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  const boardSummaryRows = result.boards
+    .map((b) => {
+      const remText = b.remnants && b.remnants.length > 0
+        ? b.remnants.map((r) => `${formatDim(r.w)}×${formatDim(r.h)}`).join(', ') + ` ${unit}`
+        : 'Sin sobrantes aprovechables';
+      return `
+        <tr>
+          <td><strong>Tablero #${b.boardNumber}</strong></td>
+          <td class="mono">${formatDim(b.width)} × ${formatDim(b.height)} ${unit}</td>
+          <td class="mono center">${b.placements.length} uds</td>
+          <td class="mono center"><strong>${b.utilization.toFixed(1)}%</strong></td>
+          <td class="mono">${escapeHtml(remText)}</td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  summaryPage.innerHTML = `
+    <header class="print-header">
+      <div class="print-brand">
+        <div class="print-logo">2D</div>
+        <div>
+          <h1>Plan de Optimización de Cortes</h1>
+          <p class="print-meta-line">
+            ${projectName ? `<strong>Proyecto:</strong> ${escapeHtml(projectName)} · ` : ''}
+            <strong>Fecha:</strong> ${escapeHtml(nowStr)}
+          </p>
+        </div>
+      </div>
+      <div class="print-config-pills">
+        <span>Unidad: <strong>${unit}</strong></span>
+        <span>Grosor de corte: <strong>${formatDim(kerf)} ${unit}</strong></span>
+        <span>Recorte mín.: <strong>${formatDim(minOffcut)} ${unit}</strong></span>
+        ${pricePerSqm > 0 ? `<span>Precio/m²: <strong>$${pricePerSqm}</strong></span>` : ''}
+      </div>
+    </header>
+
+    <div class="print-kpi-grid">
+      <div class="print-kpi-card">
+        <span class="print-kpi-label">APROVECHAMIENTO</span>
+        <span class="print-kpi-value accent">${result.overallUtilization.toFixed(1)}%</span>
+      </div>
+      <div class="print-kpi-card">
+        <span class="print-kpi-label">DESPERDICIO TOTAL</span>
+        <span class="print-kpi-value">${wasteSqm.toFixed(3)} m²</span>
+      </div>
+      <div class="print-kpi-card">
+        <span class="print-kpi-label">TABLEROS USADOS</span>
+        <span class="print-kpi-value">${result.boardsUsed} <small>(${totalBoardSqm.toFixed(2)} m²)</small></span>
+      </div>
+      <div class="print-kpi-card">
+        <span class="print-kpi-label">PIEZAS (${rectoCount} RECTO · ${exactoCount} EXACTO)</span>
+        <span class="print-kpi-value">${result.placedCount}/${result.totalPiecesCount}</span>
+      </div>
+      ${pricePerSqm > 0 ? `
+      <div class="print-kpi-card">
+        <span class="print-kpi-label">COSTO ESTIMADO</span>
+        <span class="print-kpi-value">${estCost}</span>
+      </div>` : ''}
+    </div>
+
+    <div class="print-section">
+      <h2 class="print-section-title">Lista de Piezas a Cortar</h2>
+      <table class="print-table">
+        <thead>
+          <tr>
+            <th>Pieza</th>
+            <th>Medidas</th>
+            <th class="center">Cant.</th>
+            <th class="center">Rotación</th>
+            <th class="center">Tipo de corte</th>
+            <th class="right">Área total</th>
+          </tr>
+        </thead>
+        <tbody>${pieceRows}</tbody>
+      </table>
+    </div>
+
+    <div class="print-section">
+      <h2 class="print-section-title">Resumen por Tablero y Sobrantes</h2>
+      <table class="print-table">
+        <thead>
+          <tr>
+            <th>Tablero</th>
+            <th>Dimensión</th>
+            <th class="center">Piezas</th>
+            <th class="center">Aprovechamiento</th>
+            <th>Sobrantes aprovechables</th>
+          </tr>
+        </thead>
+        <tbody>${boardSummaryRows}</tbody>
+      </table>
+    </div>
+  `;
+
+  container.appendChild(summaryPage);
+
+  // --- PAGES 2..N: ONE DEDICATED PAGE PER BOARD ---
+  for (const board of result.boards) {
+    const boardPage = document.createElement('section');
+    boardPage.className = 'print-page print-board-page';
+
+    const header = document.createElement('header');
+    header.className = 'print-board-header';
+    header.innerHTML = `
+      <div>
+        <h2>Tablero #${board.boardNumber} — ${formatDim(board.width)} × ${formatDim(board.height)} ${unit}</h2>
+        <p class="print-meta-line">
+          ${projectName ? `${escapeHtml(projectName)} · ` : ''}
+          ${board.placements.length} piezas colocadas · Página ${board.boardNumber + 1} de ${result.boards.length + 1}
+        </p>
+      </div>
+      <div class="print-board-badges">
+        <span class="print-usage-badge">${board.utilization.toFixed(1)}% usado</span>
+      </div>
+    `;
+
+    const bodyGrid = document.createElement('div');
+    bodyGrid.className = 'print-board-body';
+
+    const svgContainer = document.createElement('div');
+    svgContainer.className = 'print-board-svg-box';
+    svgContainer.appendChild(
+      buildBoardSvg(board, unit, showCutLines, showRemnants, null, true)
+    );
+
+    const sideInfo = document.createElement('div');
+    sideInfo.className = 'print-board-details';
+
+    const cutRows = board.placements
+      .map((p, idx) => {
+        const badge = p.cutType === 'exacto'
+          ? '<span class="print-badge print-badge-exacto">Exacto</span>'
+          : '<span class="print-badge print-badge-recto">Recto</span>';
+        return `
+          <tr>
+            <td class="mono center">${idx + 1}</td>
+            <td><span class="print-swatch" style="background:${p.color}"></span>${escapeHtml(p.name)}</td>
+            <td class="mono">${formatDim(p.w)}×${formatDim(p.h)}${p.rotated ? ' ↻' : ''}</td>
+            <td class="center">${badge}</td>
+            <td class="mono">${formatDim(p.x)}, ${formatDim(p.y)}</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    const remPills = board.remnants && board.remnants.length > 0
+      ? board.remnants
+          .map((r) => `<span class="print-remnant-pill">${formatDim(r.w)}×${formatDim(r.h)} ${unit}</span>`)
+          .join('')
+      : '<span class="print-muted">Sin sobrantes aprovechables</span>';
+
+    sideInfo.innerHTML = `
+      <h3 class="print-section-title">Despiece en Tablero #${board.boardNumber}</h3>
+      <table class="print-table print-table-compact">
+        <thead>
+          <tr>
+            <th class="center">#</th>
+            <th>Pieza</th>
+            <th>Medida (${unit})</th>
+            <th class="center">Corte</th>
+            <th>Pos (X, Y)</th>
+          </tr>
+        </thead>
+        <tbody>${cutRows}</tbody>
+      </table>
+      <div class="print-remnants-box">
+        <span class="print-section-title" style="margin-bottom:4px; display:block;">Piezas sobrantes (${board.remnants ? board.remnants.length : 0})</span>
+        <div class="print-remnants-list">${remPills}</div>
+      </div>
+    `;
+
+    bodyGrid.append(svgContainer, sideInfo);
+    boardPage.append(header, bodyGrid);
+    container.appendChild(boardPage);
+  }
 }
