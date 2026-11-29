@@ -1,0 +1,7 @@
+services:
+  optimizador-cortes:
+    image: brayan816/optimizador-cortes:latest
+    container_name: optimizador-cortes
+    restart: unless-stopped
+    ports:
+      - "8085:80"
