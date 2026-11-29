@@ -50,6 +50,7 @@
           <button type="button" id="openProjectsBtn" class="btn-ghost" title="Ver proyectos guardados">
             Proyectos <span id="savedProjectsBadge" class="mini-badge">0</span>
           </button>
+          <button type="button" id="shareProjectBtn" class="btn-ghost" title="Copiar enlace para compartir este proyecto">Compartir</button>
           <button type="button" id="resetSampleBtn" class="btn-ghost" title="Restaurar ejemplo">Ejemplo</button>
           <button type="button" id="printBtn" class="btn-ghost" title="Imprimir plan de corte">Imprimir</button>
         </div>
@@ -215,6 +216,9 @@
 
   <!-- Floating Tooltip for Board Pieces -->
   <div id="pieceTooltip" class="piece-tooltip hidden"></div>
+
+  <!-- Toast Notification -->
+  <div id="toastNotification" class="toast-notification hidden" role="status" aria-live="polite"></div>
 
   <!-- Dedicated Modern Print / PDF Report -->
   <div id="printReport" class="print-only"></div>

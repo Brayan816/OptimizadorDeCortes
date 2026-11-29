@@ -75,7 +75,9 @@ const els = {
   printBtn: document.getElementById('printBtn'),
   saveProjectQuickBtn: document.getElementById('saveProjectQuickBtn'),
   openProjectsBtn: document.getElementById('openProjectsBtn'),
+  shareProjectBtn: document.getElementById('shareProjectBtn'),
   savedProjectsBadge: document.getElementById('savedProjectsBadge'),
+  toastNotification: document.getElementById('toastNotification'),
   projectsModal: document.getElementById('projectsModal'),
   closeProjectsModalBtn: document.getElementById('closeProjectsModalBtn'),
   saveProjectForm: document.getElementById('saveProjectForm'),
@@ -108,6 +110,85 @@ const els = {
 let state = loadState();
 let lastResult = null;
 let activeProjectId = null;
+let toastTimer = null;
+
+function showToast(message) {
+  if (!els.toastNotification) return;
+  els.toastNotification.textContent = message;
+  els.toastNotification.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    els.toastNotification.classList.add('hidden');
+  }, 3200);
+}
+
+function encodeProjectToHash(projectData, projectName = '') {
+  const payload = {
+    v: 1,
+    name: projectName,
+    data: projectData,
+  };
+  const json = JSON.stringify(payload);
+  const bytes = new TextEncoder().encode(json);
+  let binary = '';
+  for (const b of bytes) {
+    binary += String.fromCharCode(b);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeProjectFromHash(hashStr) {
+  if (!hashStr || !hashStr.startsWith('#p=')) return null;
+  try {
+    let b64 = hashStr.slice(3).replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    const binary = atob(b64);
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    const json = new TextDecoder().decode(bytes);
+    const parsed = JSON.parse(json);
+    if (!parsed || !parsed.data || !Array.isArray(parsed.data.boards) || !Array.isArray(parsed.data.pieces)) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+async function shareProject(projectData, projectName = '') {
+  const token = encodeProjectToHash(projectData, projectName);
+  const shareUrl = `${window.location.origin}${window.location.pathname}#p=${token}`;
+
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: projectName ? `Optimizador de Cortes — ${projectName}` : 'Optimizador de Cortes 2D',
+        text: 'Revisa este plan de cortes 2D:',
+        url: shareUrl,
+      });
+      return;
+    } catch {
+      // Fallback to clipboard if user cancels or share fails
+    }
+  }
+
+  try {
+    await navigator.clipboard.writeText(shareUrl);
+    showToast('Enlace del proyecto copiado al portapapeles');
+  } catch {
+    window.prompt('Copia este enlace para compartir el proyecto:', shareUrl);
+  }
+}
+
+function applySharedHashIfPresent() {
+  const shared = decodeProjectFromHash(window.location.hash);
+  if (!shared) return false;
+  state = { ...createDefaultState(), ...shared.data };
+  activeProjectId = null;
+  saveState(state);
+  showToast(shared.name ? `Proyecto compartido cargado: ${shared.name}` : 'Proyecto compartido cargado');
+  return true;
+}
 
 function loadSavedProjects() {
   try {
@@ -205,6 +286,16 @@ function renderSavedProjectsList() {
       closeProjectsModal();
     });
 
+    const shareBtn = document.createElement('button');
+    shareBtn.type = 'button';
+    shareBtn.className = 'btn-ghost';
+    shareBtn.style.padding = '4px 8px';
+    shareBtn.style.fontSize = '11px';
+    shareBtn.textContent = 'Compartir';
+    shareBtn.addEventListener('click', () => {
+      shareProject(proj.data, proj.name);
+    });
+
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
     delBtn.className = 'btn-remove';
@@ -217,7 +308,7 @@ function renderSavedProjectsList() {
       renderSavedProjectsList();
     });
 
-    actions.append(loadBtn, delBtn);
+    actions.append(loadBtn, shareBtn, delBtn);
     item.append(info, actions);
     els.savedProjectsList.appendChild(item);
   }
@@ -631,7 +722,20 @@ els.printBtn.addEventListener('click', () => {
 
 els.saveProjectQuickBtn.addEventListener('click', () => openProjectsModal(true));
 els.openProjectsBtn.addEventListener('click', () => openProjectsModal(false));
+els.shareProjectBtn.addEventListener('click', () => {
+  const activeProj = loadSavedProjects().find((p) => p.id === activeProjectId);
+  shareProject(state, activeProj ? activeProj.name : '');
+});
 els.closeProjectsModalBtn.addEventListener('click', closeProjectsModal);
+
+window.addEventListener('hashchange', () => {
+  if (applySharedHashIfPresent()) {
+    syncTopControls();
+    renderBoardsInputs();
+    renderPiecesInputs();
+    runOptimization();
+  }
+});
 
 els.projectsModal.addEventListener('click', (e) => {
   if (e.target === els.projectsModal) closeProjectsModal();
@@ -679,6 +783,7 @@ els.saveProjectForm.addEventListener('submit', (e) => {
 });
 
 // Initialize App
+applySharedHashIfPresent();
 updateSavedProjectsBadge();
 syncTopControls();
 renderBoardsInputs();

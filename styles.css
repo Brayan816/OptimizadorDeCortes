@@ -962,6 +962,22 @@ html, body {
   }
 }
 
+/* Toast Notification */
+.toast-notification {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 9999;
+  background: #181c28;
+  color: var(--text-main);
+  border: 1px solid var(--gold);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
 /* Modern Print / PDF Report */
 .print-only {
   display: none;
@@ -986,7 +1002,8 @@ html, body {
 
   .app-shell,
   .modal-backdrop,
-  .piece-tooltip {
+  .piece-tooltip,
+  .toast-notification {
     display: none !important;
   }
 
