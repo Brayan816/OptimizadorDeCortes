@@ -42,12 +42,12 @@ html, body {
 }
 
 .app-shell {
-  max-width: 1520px;
-  margin: 0 auto;
-  padding: 16px 20px 28px;
+  width: 100%;
+  max-width: none;
+  padding: 12px 14px 20px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 
 /* Topbar */
@@ -183,8 +183,8 @@ html, body {
 /* Main Workspace Layout */
 .workspace {
   display: grid;
-  grid-template-columns: 440px 1fr;
-  gap: 16px;
+  grid-template-columns: clamp(420px, 31vw, 520px) 1fr;
+  gap: 14px;
   align-items: start;
 }
 
@@ -673,7 +673,7 @@ html, body {
 .board-svg {
   width: 100%;
   height: auto;
-  max-height: 460px;
+  max-height: 62vh;
   display: block;
 }
 
