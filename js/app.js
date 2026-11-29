@@ -2,6 +2,7 @@ import { optimizeCuts } from './optimizer.js';
 import { renderBoards, formatDim } from './renderer.js';
 
 const STORAGE_KEY = 'optimizador_cortes_v1';
+const PROJECTS_STORAGE_KEY = 'optimizador_cortes_proyectos_v1';
 
 const PIECE_COLORS = [
   '#34d399', // green
@@ -72,6 +73,14 @@ const els = {
   priceInput: document.getElementById('priceInput'),
   resetSampleBtn: document.getElementById('resetSampleBtn'),
   printBtn: document.getElementById('printBtn'),
+  saveProjectQuickBtn: document.getElementById('saveProjectQuickBtn'),
+  openProjectsBtn: document.getElementById('openProjectsBtn'),
+  savedProjectsBadge: document.getElementById('savedProjectsBadge'),
+  projectsModal: document.getElementById('projectsModal'),
+  closeProjectsModalBtn: document.getElementById('closeProjectsModalBtn'),
+  saveProjectForm: document.getElementById('saveProjectForm'),
+  projectNameInput: document.getElementById('projectNameInput'),
+  savedProjectsList: document.getElementById('savedProjectsList'),
   boardsList: document.getElementById('boardsList'),
   piecesList: document.getElementById('piecesList'),
   boardsCountBadge: document.getElementById('boardsCountBadge'),
@@ -97,6 +106,121 @@ const els = {
 
 let state = loadState();
 let lastResult = null;
+let activeProjectId = null;
+
+function loadSavedProjects() {
+  try {
+    const raw = localStorage.getItem(PROJECTS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistSavedProjects(projects) {
+  try {
+    localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(projects));
+  } catch {
+    // Ignore storage quota errors
+  }
+  updateSavedProjectsBadge();
+}
+
+function updateSavedProjectsBadge() {
+  els.savedProjectsBadge.textContent = loadSavedProjects().length;
+}
+
+function formatSavedDate(iso) {
+  try {
+    return new Date(iso).toLocaleString('es-ES', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    });
+  } catch {
+    return '';
+  }
+}
+
+function openProjectsModal(focusInput = false) {
+  const projects = loadSavedProjects();
+  const active = projects.find((p) => p.id === activeProjectId);
+  els.projectNameInput.value = active ? active.name : '';
+  renderSavedProjectsList();
+  els.projectsModal.classList.remove('hidden');
+  if (focusInput) {
+    setTimeout(() => els.projectNameInput.focus(), 30);
+  }
+}
+
+function closeProjectsModal() {
+  els.projectsModal.classList.add('hidden');
+}
+
+function renderSavedProjectsList() {
+  const projects = loadSavedProjects();
+  els.savedProjectsList.innerHTML = '';
+
+  if (projects.length === 0) {
+    els.savedProjectsList.innerHTML = `
+      <div class="empty-state" style="padding: 24px 16px;">
+        Aún no tienes proyectos guardados. Escribe un nombre arriba y presiona <strong>Guardar actual</strong>.
+      </div>
+    `;
+    return;
+  }
+
+  for (const proj of projects) {
+    const item = document.createElement('div');
+    item.className = `saved-project-item${proj.id === activeProjectId ? ' is-active' : ''}`;
+
+    const boardsCount = (proj.data?.boards || []).reduce((s, b) => s + (Number(b.qty) || 0), 0);
+    const piecesCount = (proj.data?.pieces || []).reduce((s, p) => s + (Number(p.qty) || 0), 0);
+    const unit = proj.data?.unit || 'mm';
+
+    const info = document.createElement('div');
+    info.className = 'saved-project-info';
+    info.innerHTML = `
+      <div class="saved-project-name">${escapeHtml(proj.name)}</div>
+      <div class="saved-project-meta">${boardsCount} tablero(s) · ${piecesCount} pieza(s) · ${unit} · ${formatSavedDate(proj.updatedAt)}</div>
+    `;
+
+    const actions = document.createElement('div');
+    actions.className = 'saved-project-actions';
+
+    const loadBtn = document.createElement('button');
+    loadBtn.type = 'button';
+    loadBtn.className = 'btn-add';
+    loadBtn.textContent = 'Cargar';
+    loadBtn.addEventListener('click', () => {
+      state = { ...createDefaultState(), ...structuredClone(proj.data) };
+      activeProjectId = proj.id;
+      saveState(state);
+      syncTopControls();
+      renderBoardsInputs();
+      renderPiecesInputs();
+      runOptimization();
+      closeProjectsModal();
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn-remove';
+    delBtn.title = 'Eliminar proyecto';
+    delBtn.textContent = '×';
+    delBtn.addEventListener('click', () => {
+      const updated = loadSavedProjects().filter((p) => p.id !== proj.id);
+      if (activeProjectId === proj.id) activeProjectId = null;
+      persistSavedProjects(updated);
+      renderSavedProjectsList();
+    });
+
+    actions.append(loadBtn, delBtn);
+    item.append(info, actions);
+    els.savedProjectsList.appendChild(item);
+  }
+}
 
 function syncTopControls() {
   els.unitBtns.forEach((btn) => {
@@ -484,7 +608,57 @@ els.printBtn.addEventListener('click', () => {
   window.print();
 });
 
+els.saveProjectQuickBtn.addEventListener('click', () => openProjectsModal(true));
+els.openProjectsBtn.addEventListener('click', () => openProjectsModal(false));
+els.closeProjectsModalBtn.addEventListener('click', closeProjectsModal);
+
+els.projectsModal.addEventListener('click', (e) => {
+  if (e.target === els.projectsModal) closeProjectsModal();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !els.projectsModal.classList.contains('hidden')) {
+    closeProjectsModal();
+  }
+});
+
+els.saveProjectForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = els.projectNameInput.value.trim();
+  if (!name) return;
+
+  const projects = loadSavedProjects();
+  const existingIdx = projects.findIndex(
+    (p) => p.name.toLowerCase() === name.toLowerCase()
+  );
+  const now = new Date().toISOString();
+  const snapshot = structuredClone(state);
+
+  if (existingIdx !== -1) {
+    projects[existingIdx] = {
+      ...projects[existingIdx],
+      name,
+      updatedAt: now,
+      data: snapshot,
+    };
+    activeProjectId = projects[existingIdx].id;
+  } else {
+    const newProj = {
+      id: cryptoId(),
+      name,
+      updatedAt: now,
+      data: snapshot,
+    };
+    projects.unshift(newProj);
+    activeProjectId = newProj.id;
+  }
+
+  persistSavedProjects(projects);
+  renderSavedProjectsList();
+});
+
 // Initialize App
+updateSavedProjectsBadge();
 syncTopControls();
 renderBoardsInputs();
 renderPiecesInputs();
