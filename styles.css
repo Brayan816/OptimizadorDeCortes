@@ -686,6 +686,36 @@ html, body {
   opacity: 0.92;
 }
 
+.board-remnants-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.remnants-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--green);
+}
+
+.remnants-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.remnant-pill {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #6ee7b7;
+  background: rgba(52, 211, 153, 0.08);
+  border: 1px dashed rgba(52, 211, 153, 0.35);
+  border-radius: var(--radius-sm);
+  padding: 2px 8px;
+}
+
 /* Legend */
 .legend-card {
   padding: 14px 16px;

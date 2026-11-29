@@ -74,6 +74,17 @@ export function renderBoards({
 
     card.appendChild(header);
     card.appendChild(svgWrap);
+
+    if (showRemnants && board.remnants && board.remnants.length > 0) {
+      const remFooter = document.createElement('div');
+      remFooter.className = 'board-remnants-bar';
+      const pills = board.remnants
+        .map((r) => `<span class="remnant-pill">${formatDim(r.w)}×${formatDim(r.h)} ${unit}</span>`)
+        .join('');
+      remFooter.innerHTML = `<span class="remnants-label">Sobrantes (${board.remnants.length}):</span><div class="remnants-pills">${pills}</div>`;
+      card.appendChild(remFooter);
+    }
+
     container.appendChild(card);
   }
 }
@@ -124,18 +135,76 @@ function buildBoardSvg(board, unit, showCutLines, showRemnants, tooltipEl) {
   // Usable remnants
   if (showRemnants && board.remnants && board.remnants.length > 0) {
     for (const rem of board.remnants) {
-      svg.appendChild(
+      const remGroup = createSvgEl('g', { class: 'piece-group' });
+
+      remGroup.appendChild(
         createSvgEl('rect', {
           x: rem.x,
           y: rem.y,
           width: rem.w,
           height: rem.h,
-          fill: 'rgba(52, 211, 153, 0.05)',
-          stroke: 'rgba(52, 211, 153, 0.28)',
+          fill: 'rgba(52, 211, 153, 0.06)',
+          stroke: 'rgba(52, 211, 153, 0.35)',
           'stroke-width': strokeUnit,
           'stroke-dasharray': `${strokeUnit * 4} ${strokeUnit * 3}`,
         })
       );
+
+      const minRemSide = Math.min(rem.w, rem.h);
+      const isTallNarrow = rem.h > rem.w * 2.2;
+      const effectiveRemW = isTallNarrow ? rem.h : rem.w;
+      const remFont = Math.max(
+        strokeUnit * 6.5,
+        Math.min(strokeUnit * 13, minRemSide * 0.22, effectiveRemW * 0.085)
+      );
+
+      if (rem.w > strokeUnit * 20 && rem.h > strokeUnit * 16) {
+        const cx = rem.x + rem.w / 2;
+        const cy = rem.y + rem.h / 2;
+
+        const labelGroup = createSvgEl('g', isTallNarrow
+          ? { transform: `rotate(-90 ${cx} ${cy})` }
+          : {});
+
+        if (minRemSide > strokeUnit * 32) {
+          const tagText = createSvgEl('text', {
+            x: cx,
+            y: cy - remFont * 0.65,
+            fill: '#34d399',
+            'fill-opacity': '0.85',
+            'font-size': remFont * 0.8,
+            'font-family': 'Inter, sans-serif',
+            'font-weight': '600',
+            'text-anchor': 'middle',
+            'dominant-baseline': 'middle',
+          });
+          tagText.textContent = 'Sobrante';
+          labelGroup.appendChild(tagText);
+        }
+
+        const dimText = createSvgEl('text', {
+          x: cx,
+          y: minRemSide > strokeUnit * 32 ? cy + remFont * 0.55 : cy,
+          fill: '#6ee7b7',
+          'font-size': remFont,
+          'font-family': 'JetBrains Mono, monospace',
+          'font-weight': '600',
+          'text-anchor': 'middle',
+          'dominant-baseline': 'middle',
+        });
+        dimText.textContent = `${formatDim(rem.w)}×${formatDim(rem.h)}`;
+        labelGroup.appendChild(dimText);
+        remGroup.appendChild(labelGroup);
+      }
+
+      remGroup.addEventListener('mousemove', (e) => {
+        showRemnantTooltip(tooltipEl, e, rem, unit);
+      });
+      remGroup.addEventListener('mouseleave', () => {
+        tooltipEl.classList.add('hidden');
+      });
+
+      svg.appendChild(remGroup);
     }
   }
 
@@ -279,6 +348,24 @@ function showTooltip(tooltipEl, event, piece, unit) {
     <div class="tooltip-row"><span>Rotada:</span><strong>${piece.rotated ? 'Sí (90°)' : 'No'}</strong></div>
     <div class="tooltip-row"><span>Posición (X, Y):</span><strong>${formatDim(piece.x)}, ${formatDim(piece.y)}</strong></div>
     <div class="tooltip-row" style="margin-top:6px; align-items:center;"><span>Tipo de corte:</span>${cutLabel}</div>
+  `;
+
+  tooltipEl.classList.remove('hidden');
+  const offset = 14;
+  const maxX = window.innerWidth - tooltipEl.offsetWidth - 12;
+  const maxY = window.innerHeight - tooltipEl.offsetHeight - 12;
+  tooltipEl.style.left = `${Math.min(event.clientX + offset, maxX)}px`;
+  tooltipEl.style.top = `${Math.min(event.clientY + offset, maxY)}px`;
+}
+
+function showRemnantTooltip(tooltipEl, event, rem, unit) {
+  tooltipEl.innerHTML = `
+    <div class="tooltip-title">
+      <span class="color-swatch" style="background:#34d399"></span>
+      <span>Sobrante aprovechable</span>
+    </div>
+    <div class="tooltip-row"><span>Medida:</span><strong>${formatDim(rem.w)} × ${formatDim(rem.h)} ${unit}</strong></div>
+    <div class="tooltip-row"><span>Posición (X, Y):</span><strong>${formatDim(rem.x)}, ${formatDim(rem.y)}</strong></div>
   `;
 
   tooltipEl.classList.remove('hidden');
