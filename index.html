@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Optimizador de Cortes 2D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Configuration Bar -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <span class="brand-badge">2D</span>
+        <div>
+          <h1>Optimizador de Cortes</h1>
+          <p class="brand-subtitle">Planificación de tableros con corte recto y corte exacto</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="control-group">
+          <span class="control-label">Unidad</span>
+          <div class="unit-toggle" role="group" aria-label="Unidad de medida">
+            <button type="button" class="unit-btn active" data-unit="mm">mm</button>
+            <button type="button" class="unit-btn" data-unit="in">in</button>
+          </div>
+        </div>
+
+        <label class="control-group">
+          <span class="control-label">Grosor de corte (<span class="unit-text">mm</span>)</span>
+          <input type="number" id="kerfInput" class="input-compact" value="3" min="0" step="0.5" />
+        </label>
+
+        <label class="control-group">
+          <span class="control-label">Recorte mín. (<span class="unit-text">mm</span>)</span>
+          <input type="number" id="minOffcutInput" class="input-compact" value="100" min="0" step="1" />
+        </label>
+
+        <label class="control-group">
+          <span class="control-label">Precio/m²</span>
+          <input type="number" id="priceInput" class="input-compact" value="0" min="0" step="0.01" />
+        </label>
+
+        <div class="topbar-actions">
+          <button type="button" id="resetSampleBtn" class="btn-ghost" title="Restaurar ejemplo">Ejemplo</button>
+          <button type="button" id="printBtn" class="btn-ghost" title="Imprimir plan de corte">Imprimir</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left Sidebar: Inputs -->
+      <aside class="sidebar">
+        <!-- Tableros Card -->
+        <section class="panel-card">
+          <div class="panel-header">
+            <div class="panel-title">
+              <span class="dot dot-blue"></span>
+              <h2>TABLEROS</h2>
+              <span id="boardsCountBadge" class="count-badge count-blue">3</span>
+            </div>
+            <button type="button" id="addBoardBtn" class="btn-add">+ Tablero</button>
+          </div>
+
+          <div class="table-header boards-grid">
+            <span>ANCHO</span>
+            <span>ALTO</span>
+            <span>CANT.</span>
+            <span></span>
+          </div>
+
+          <div id="boardsList" class="items-list"></div>
+        </section>
+
+        <!-- Piezas a Cortar Card -->
+        <section class="panel-card panel-pieces">
+          <div class="panel-header">
+            <div class="panel-title">
+              <span class="dot dot-green"></span>
+              <h2>PIEZAS A CORTAR</h2>
+              <span id="piecesCountBadge" class="count-badge count-green">8</span>
+            </div>
+            <button type="button" id="addPieceBtn" class="btn-add">+ Pieza</button>
+          </div>
+
+          <div class="table-header pieces-grid">
+            <span></span>
+            <span>NOMBRE</span>
+            <span>W</span>
+            <span>H</span>
+            <span>CANT.</span>
+            <span title="Permitir rotación 90°">R</span>
+            <span title="Tipo de corte: Recto o Exacto">CORTE</span>
+            <span></span>
+          </div>
+
+          <div id="piecesList" class="items-list"></div>
+        </section>
+
+        <!-- Cut Type Legend Hint -->
+        <div class="cut-type-info">
+          <div class="cut-info-item">
+            <span class="cut-pill cut-recto">Recto</span>
+            <span>Corte guillotina estándar de borde a borde.</span>
+          </div>
+          <div class="cut-info-item">
+            <span class="cut-pill cut-exacto">Exacto</span>
+            <span>Corte de precisión con tolerancia exacta y prioridad.</span>
+          </div>
+        </div>
+
+        <!-- Optimize Button -->
+        <button type="button" id="optimizeBtn" class="btn-optimize">
+          <span class="play-icon">▶</span>
+          Optimizar corte 2D
+        </button>
+      </aside>
+
+      <!-- Right Content: KPIs, Boards & Legend -->
+      <section class="results-area">
+        <!-- KPI Cards -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">APROVECHAMIENTO</span>
+            <span id="kpiUtilization" class="kpi-value kpi-gold">0.0%</span>
+            <div class="kpi-progress-track">
+              <div id="kpiProgressBar" class="kpi-progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <span class="kpi-label">DESPERDICIO</span>
+            <span id="kpiWaste" class="kpi-value">0.000</span>
+            <span class="kpi-sub">m²</span>
+          </div>
+
+          <div class="kpi-card">
+            <span class="kpi-label">TABLEROS</span>
+            <span id="kpiBoardsUsed" class="kpi-value">0</span>
+            <span id="kpiCost" class="kpi-sub"></span>
+          </div>
+
+          <div class="kpi-card">
+            <span class="kpi-label">PIEZAS</span>
+            <span id="kpiPiecesPlaced" class="kpi-value">0/0</span>
+            <span id="kpiCutSummary" class="kpi-sub"></span>
+          </div>
+        </div>
+
+        <!-- Warning banner if pieces don't fit -->
+        <div id="unplacedBanner" class="warning-banner hidden"></div>
+
+        <!-- View Options Bar -->
+        <div class="view-toolbar">
+          <div class="view-toggles">
+            <label class="toggle-chip">
+              <input type="checkbox" id="showCutLines" checked />
+              <span>Líneas de corte</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="showRemnants" checked />
+              <span>Sobrantes aprovechables</span>
+            </label>
+          </div>
+          <span id="algorithmInfo" class="algo-info"></span>
+        </div>
+
+        <!-- Rendered Boards Container -->
+        <div id="boardsContainer" class="boards-container"></div>
+
+        <!-- Legend Card -->
+        <section class="panel-card legend-card">
+          <h3 class="legend-title">Leyenda</h3>
+          <div id="legendContainer" class="legend-items"></div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <!-- Floating Tooltip for Board Pieces -->
+  <div id="pieceTooltip" class="piece-tooltip hidden"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
