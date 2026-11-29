@@ -28,4 +28,4 @@ jobs:
             fi
             sudo mkdir -p /var/www/optimizador-cortes
             sudo rm -rf /var/www/optimizador-cortes/*
-            sudo cp -r "$APP_DIR"/* /var/www/optimizador-cortes/
+            sudo cp -r "${APP_DIR:?}"/* /var/www/optimizador-cortes/
