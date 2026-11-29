@@ -19,5 +19,5 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           script: |
             set -e
-            cd /home/ubuntu/OptimizadorDeCortes
+            cd /home/ubuntu/optimizador-cortes
             git pull origin main
